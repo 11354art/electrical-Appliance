@@ -5,6 +5,7 @@
 .pytest_cache/
 __pycache__/
 backend/.coverage
+backend/.pytest-tmp/
 frontend/dist/
 frontend/node_modules/
 frontend/playwright-report/
