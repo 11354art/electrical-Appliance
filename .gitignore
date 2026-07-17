@@ -1,1 +1,14 @@
 .worktrees/
+.env
+*.egg-info/
+*.py[cod]
+.pytest_cache/
+__pycache__/
+backend/.coverage
+frontend/dist/
+frontend/node_modules/
+frontend/playwright-report/
+frontend/test-results/
+frontend/*.tsbuildinfo
+frontend/vite.config.d.ts
+frontend/vite.config.js
