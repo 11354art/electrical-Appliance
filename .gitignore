@@ -1,5 +1,6 @@
 .worktrees/
 .env
+.venv/
 *.egg-info/
 *.py[cod]
 .pytest_cache/

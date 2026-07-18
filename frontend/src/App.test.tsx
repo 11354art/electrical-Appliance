@@ -92,6 +92,11 @@ describe('ProofQuery workspace', () => {
     await user.upload(await screen.findByLabelText('选择 CSV 文件'), file)
     await screen.findByText('3 行')
 
+    expect(screen.getByRole('tab', { name: '数据集' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+
     await user.click(screen.getByRole('tab', { name: '证据' }))
 
     expect(screen.getByRole('tab', { name: '证据' })).toHaveAttribute(

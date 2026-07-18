@@ -6,8 +6,14 @@ export default defineConfig({
   build: {
     chunkSizeWarningLimit: 850,
   },
+  server: {
+    proxy: {
+      '/api': 'http://127.0.0.1:8000',
+    },
+  },
   test: {
     environment: 'jsdom',
+    exclude: ['e2e/**', 'node_modules/**', 'dist/**'],
     globals: true,
     setupFiles: './src/setupTests.ts',
   },

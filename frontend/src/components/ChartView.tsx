@@ -70,14 +70,21 @@ export function ChartView({ answer }: ChartViewProps) {
       )
       .then((result) => {
         if (disposed) result.finalize()
-        else finalize = () => result.finalize()
+        else {
+          containerRef.current?.setAttribute('role', 'img')
+          containerRef.current?.setAttribute(
+            'aria-label',
+            answer.chart?.title ?? '分析图表',
+          )
+          finalize = () => result.finalize()
+        }
       })
       .catch(() => setFailed(true))
     return () => {
       disposed = true
       finalize?.()
     }
-  }, [spec])
+  }, [answer.chart?.title, spec])
 
   if (!spec || failed) {
     return <ResultTable result={answer.evidence.primary.result} />

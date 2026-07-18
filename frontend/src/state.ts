@@ -83,7 +83,7 @@ export function workspaceReducer(
         status: 'ready',
         sessionId: state.sessionId,
         profile: action.profile,
-        activeSection: 'analysis',
+        activeSection: 'dataset',
         entries: [],
         activeRunId: null,
         selectedAnswerId: null,
