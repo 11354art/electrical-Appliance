@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useReducer } from 'react'
-import { LoaderCircle, RotateCcw, ScrollText, Send } from 'lucide-react'
+import { useCallback, useEffect, useReducer, useState } from 'react'
+import { LoaderCircle, RotateCcw } from 'lucide-react'
 
 import { proofQueryApi, type ProofQueryApi } from './api'
 import { DatasetDropzone } from './components/DatasetDropzone'
 import { DatasetPanel } from './components/DatasetPanel'
+import { Conversation } from './components/Conversation'
+import { EvidenceDrawer } from './components/EvidenceDrawer'
 import { MobileTabs } from './components/MobileTabs'
+import { QuestionComposer } from './components/QuestionComposer'
 import { initialState, workspaceReducer } from './state'
 import './styles.css'
 
@@ -14,6 +17,8 @@ interface AppProps {
 
 export default function App({ api = proofQueryApi }: AppProps) {
   const [state, dispatch] = useReducer(workspaceReducer, initialState)
+  const [draft, setDraft] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
   const startSession = useCallback(async () => {
     dispatch({ type: 'boot' })
@@ -50,6 +55,8 @@ export default function App({ api = proofQueryApi }: AppProps) {
   async function reset() {
     const sessionId = 'sessionId' in state ? state.sessionId : null
     dispatch({ type: 'boot' })
+    setDraft('')
+    setSubmitting(false)
     try {
       if (sessionId) await api.deleteSession(sessionId)
     } finally {
@@ -57,7 +64,36 @@ export default function App({ api = proofQueryApi }: AppProps) {
     }
   }
 
+  async function submitQuestion(question = draft) {
+    if (state.status !== 'ready' || state.activeRunId || submitting) return
+    const normalizedQuestion = question.trim()
+    if (!normalizedQuestion) return
+    setSubmitting(true)
+    setDraft('')
+    let runId = `local-${Date.now()}`
+    try {
+      const started = await api.askQuestion(state.sessionId, normalizedQuestion)
+      runId = started.run_id
+      dispatch({ type: 'run-started', runId, question: normalizedQuestion })
+      await api.streamRun(state.sessionId, runId, (event) => {
+        dispatch({ type: 'run-event', runId, event })
+      })
+    } catch (error) {
+      dispatch({
+        type: 'run-failed',
+        runId,
+        question: normalizedQuestion,
+        message: error instanceof Error ? error.message : '分析未能完成。',
+      })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   const ready = state.status === 'ready' ? state : null
+  const selectedAnswer = ready?.entries.find(
+    (entry) => entry.id === ready.selectedAnswerId,
+  )?.answer
 
   return (
     <div className="app-shell">
@@ -154,28 +190,26 @@ export default function App({ api = proofQueryApi }: AppProps) {
               </div>
               <div className="suggestion-row">
                 {ready.profile.suggested_questions.map((question) => (
-                  <button type="button" key={question}>{question}</button>
+                  <button
+                    type="button"
+                    key={question}
+                    disabled={submitting || ready.activeRunId !== null}
+                    onClick={() => void submitQuestion(question)}
+                  >
+                    {question}
+                  </button>
                 ))}
               </div>
-              <div className="conversation-empty">
-                <div className="conversation-glyph" aria-hidden="true">
-                  <ScrollText size={22} />
-                </div>
-                <strong>分析记录</strong>
-                <span>暂无查询</span>
-              </div>
-              <div className="composer-shell">
-                <label htmlFor="analysis-question">分析问题</label>
-                <textarea
-                  id="analysis-question"
-                  aria-label="分析问题"
-                  rows={2}
-                  placeholder="例如：哪个地区的收入最高？"
-                />
-                <button type="button" aria-label="发送问题" disabled title="发送问题">
-                  <Send size={18} />
-                </button>
-              </div>
+              <Conversation
+                entries={ready.entries}
+                onEvidence={(runId) => dispatch({ type: 'evidence-selected', runId })}
+              />
+              <QuestionComposer
+                value={draft}
+                disabled={submitting || ready.activeRunId !== null}
+                onChange={setDraft}
+                onSubmit={() => void submitQuestion()}
+              />
             </main>
 
             <aside
@@ -184,13 +218,17 @@ export default function App({ api = proofQueryApi }: AppProps) {
               aria-label="证据"
               data-mobile-active={ready.activeSection === 'evidence'}
             >
-              <div className="evidence-heading">
-                <ScrollText size={17} aria-hidden="true" />
-                <h2>证据</h2>
-              </div>
-              <div className="evidence-empty">
-                <span>暂无证据</span>
-              </div>
+              {selectedAnswer ? (
+                <EvidenceDrawer
+                  answer={selectedAnswer}
+                  onClose={() => dispatch({ type: 'evidence-closed' })}
+                />
+              ) : (
+                <>
+                  <div className="evidence-heading"><h2>证据</h2></div>
+                  <div className="evidence-empty"><span>暂无证据</span></div>
+                </>
+              )}
             </aside>
           </div>
         </>
@@ -198,4 +236,3 @@ export default function App({ api = proofQueryApi }: AppProps) {
     </div>
   )
 }
-

@@ -45,6 +45,8 @@ function fakeApi(): ProofQueryApi {
     createSession: vi.fn().mockResolvedValue({ id: 'session-1' }),
     uploadDataset: vi.fn().mockResolvedValue(profile),
     deleteSession: vi.fn().mockResolvedValue(undefined),
+    askQuestion: vi.fn().mockResolvedValue({ run_id: 'run-1' }),
+    streamRun: vi.fn().mockResolvedValue(undefined),
   }
 }
 

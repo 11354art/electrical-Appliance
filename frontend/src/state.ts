@@ -1,6 +1,16 @@
-import type { DatasetProfile } from './types'
+import type { Answer, DatasetProfile, RunEvent } from './types'
 
 export type MobileSection = 'dataset' | 'analysis' | 'evidence'
+
+export interface AnalysisEntry {
+  id: string
+  question: string
+  status: 'running' | 'complete' | 'error'
+  stage?: RunEvent['stage']
+  message?: string
+  answer?: Answer
+  error?: string
+}
 
 interface BaseState {
   activeSection: MobileSection
@@ -18,6 +28,9 @@ export type WorkspaceState =
       status: 'ready'
       sessionId: string
       profile: DatasetProfile
+      entries: AnalysisEntry[]
+      activeRunId: string | null
+      selectedAnswerId: string | null
     })
   | (BaseState & {
       status: 'failed'
@@ -32,6 +45,11 @@ export type WorkspaceAction =
   | { type: 'upload-succeeded'; profile: DatasetProfile }
   | { type: 'failed'; message: string }
   | { type: 'section-selected'; section: MobileSection }
+  | { type: 'run-started'; runId: string; question: string }
+  | { type: 'run-event'; runId: string; event: RunEvent }
+  | { type: 'run-failed'; runId: string; question: string; message: string }
+  | { type: 'evidence-selected'; runId: string }
+  | { type: 'evidence-closed' }
 
 export const initialState: WorkspaceState = {
   status: 'booting',
@@ -66,6 +84,9 @@ export function workspaceReducer(
         sessionId: state.sessionId,
         profile: action.profile,
         activeSection: 'analysis',
+        entries: [],
+        activeRunId: null,
+        selectedAnswerId: null,
       }
     case 'failed':
       return {
@@ -76,5 +97,75 @@ export function workspaceReducer(
       }
     case 'section-selected':
       return { ...state, activeSection: action.section }
+    case 'run-started':
+      if (state.status !== 'ready') return state
+      return {
+        ...state,
+        activeRunId: action.runId,
+        entries: [
+          ...state.entries,
+          {
+            id: action.runId,
+            question: action.question,
+            status: 'running',
+            stage: 'planning',
+            message: '正在规划分析',
+          },
+        ],
+      }
+    case 'run-event':
+      if (state.status !== 'ready') return state
+      return {
+        ...state,
+        activeRunId:
+          action.event.type === 'progress' ? state.activeRunId : null,
+        entries: state.entries.map((entry) => {
+          if (entry.id !== action.runId) return entry
+          if (action.event.type === 'progress') {
+            return {
+              ...entry,
+              stage: action.event.stage,
+              message: action.event.message ?? undefined,
+            }
+          }
+          if (action.event.type === 'answer' && action.event.answer) {
+            return { ...entry, status: 'complete', answer: action.event.answer }
+          }
+          return {
+            ...entry,
+            status: 'error',
+            error: action.event.error?.message ?? '分析未能完成。',
+          }
+        }),
+      }
+    case 'run-failed':
+      if (state.status !== 'ready') return state
+      return {
+        ...state,
+        activeRunId: null,
+        entries: [
+          ...state.entries.filter((entry) => entry.id !== action.runId),
+          {
+            id: action.runId,
+            question: action.question,
+            status: 'error',
+            error: action.message,
+          },
+        ],
+      }
+    case 'evidence-selected':
+      if (state.status !== 'ready') return state
+      return {
+        ...state,
+        selectedAnswerId: action.runId,
+        activeSection: 'evidence',
+      }
+    case 'evidence-closed':
+      if (state.status !== 'ready') return state
+      return {
+        ...state,
+        selectedAnswerId: null,
+        activeSection: state.activeSection === 'evidence' ? 'analysis' : state.activeSection,
+      }
   }
 }
