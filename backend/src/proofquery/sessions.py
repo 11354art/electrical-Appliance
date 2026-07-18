@@ -31,6 +31,10 @@ class Session:
     runs: dict[str, Any] = field(default_factory=dict)
 
     def close(self) -> None:
+        for run in self.runs.values():
+            task = getattr(run, "task", None)
+            if task is not None and not task.done():
+                task.cancel()
         self.connection.close()
         self._temporary_directory.cleanup()
 
@@ -85,6 +89,9 @@ class SessionRegistry:
 
     def get_optional(self, session_id: str) -> Session | None:
         return self._sessions.get(session_id)
+
+    def active_sessions(self) -> tuple[Session, ...]:
+        return tuple(self._sessions.values())
 
     def delete(self, session_id: str) -> None:
         session = self._sessions.pop(session_id, None)

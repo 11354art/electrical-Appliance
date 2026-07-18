@@ -1,4 +1,6 @@
+import asyncio
 from datetime import timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -60,3 +62,14 @@ def test_sessions_disable_automatic_extension_loading(registry):
         "autoinstall_known_extensions": "false",
         "autoload_known_extensions": "false",
     }
+
+
+async def test_delete_cancels_running_analysis_tasks(registry):
+    session = registry.create()
+    task = asyncio.create_task(asyncio.Event().wait())
+    session.runs["run"] = SimpleNamespace(task=task)
+
+    registry.delete(session.id)
+    await asyncio.sleep(0)
+
+    assert task.cancelled()
